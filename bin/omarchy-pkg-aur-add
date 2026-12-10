@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# omarchy:summary=Add the named packages to the system from the AUR if they're missing. Returns false if it couldn't be done.
+# omarchy:args=<packages...>
+
+aur_helper=""
+if command -v paru >/dev/null 2>&1; then
+  aur_helper="paru"
+elif command -v yay >/dev/null 2>&1; then
+  aur_helper="yay"
+else
+  echo -e "\033[31mError: Neither paru nor yay is installed.\033[0m" >&2
+  exit 1
+fi
+
+if omarchy-pkg-missing "$@"; then
+  "$aur_helper" -S --noconfirm --needed -- "$@" || exit 1
+
+  for pkg in "$@"; do
+    if ! pacman -Q -- "$pkg" &>/dev/null; then
+      echo -e "\033[31mError: Package '$pkg' did not install\033[0m" >&2
+      exit 1
+    fi
+  done
+fi
+
+exit 0

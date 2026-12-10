@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# omarchy:summary=Launch the fastfetch TUI that gives information about the current system.
+
+if [[ ${1:-} == "--render" ]]; then
+  clear
+  fastfetch
+  echo
+  read -r -n 1 -s -p "Press any key to close..."
+  exit 0
+fi
+
+exec omarchy-launch-or-focus-tui --app-id=org.omarchy.about omarchy-launch-about --render

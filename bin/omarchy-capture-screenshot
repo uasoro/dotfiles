@@ -1,0 +1,70 @@
+#!/bin/bash
+
+# omarchy:summary=Take a screenshot
+# omarchy:group=capture
+# omarchy:args=[smart|region|windows|fullscreen|scroll] [copy|save]
+# omarchy:examples=omarchy screenshot | omarchy capture screenshot region
+# omarchy:aliases=omarchy screenshot
+
+if [[ -n ${OMARCHY_SCREENSHOT_DIR:-} && -z ${OMASNAP_SCREENSHOT_DIR:-} ]]; then
+  export OMASNAP_SCREENSHOT_DIR="$OMARCHY_SCREENSHOT_DIR"
+fi
+
+if command -v omasnap >/dev/null 2>&1; then
+  omasnap_args=(--notify)
+  for arg in "$@"; do
+    case "$arg" in
+      copy) omasnap_args+=(--copy) ;;
+      save) omasnap_args+=(--save) ;;
+      slurp) ;;
+      *) omasnap_args+=("$arg") ;;
+    esac
+  done
+  exec omasnap "${omasnap_args[@]}"
+fi
+
+mode="smart"
+do_copy=true
+do_save=true
+
+for arg in "$@"; do
+  case "$arg" in
+    copy) do_copy=true; do_save=false ;;
+    save) do_copy=false; do_save=true ;;
+    smart|region|windows|fullscreen) mode="$arg" ;;
+    slurp) mode="region" ;;
+  esac
+done
+
+freeze_pid=""
+cleanup_freeze() {
+  [[ -n $freeze_pid ]] && kill "$freeze_pid" 2>/dev/null || true
+}
+trap cleanup_freeze EXIT
+
+mapfile -t picked < <(omarchy-capture-region "$mode" --keep-freeze) || exit 1
+freeze_pid="${picked[0]:-}"
+selection="${picked[1]:-}"
+[[ -n $selection ]] || exit 1
+
+[[ -f ~/.config/user-dirs.dirs ]] && source ~/.config/user-dirs.dirs
+output_dir="${OMASNAP_SCREENSHOT_DIR:-${OMARCHY_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots}}"
+tmp_file=$(mktemp --suffix=.png)
+trap 'cleanup_freeze; rm -f "$tmp_file"' EXIT
+
+grim -g "$selection" "$tmp_file" || exit 1
+cleanup_freeze
+freeze_pid=""
+
+if [[ $do_copy == true ]]; then
+  wl-copy --type image/png <"$tmp_file"
+fi
+
+if [[ $do_save == true ]]; then
+  mkdir -p "$output_dir"
+  dest="$output_dir/screenshot-$(date +'%Y-%m-%d_%H-%M-%S').png"
+  mv "$tmp_file" "$dest"
+  omarchy-notification-send -g 󰄀 "Screenshot saved" "$dest" --image "$dest" >/dev/null 2>&1 || true
+else
+  omarchy-notification-send -g 󰄀 "Screenshot copied to clipboard" >/dev/null 2>&1 || true
+fi

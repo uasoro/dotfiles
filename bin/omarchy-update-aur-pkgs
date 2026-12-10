@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# omarchy:summary=Update AUR packages if any are installed
+
+unset GOROOT GOBIN
+
+aur_helper=""
+if command -v paru >/dev/null 2>&1; then
+  aur_helper="paru"
+elif command -v yay >/dev/null 2>&1; then
+  aur_helper="yay"
+fi
+
+if [[ -n $aur_helper ]] && pacman -Qem >/dev/null; then
+  if omarchy-pkg-aur-accessible; then
+    echo -e "\e[32m\n$(omarchy-i18n update.aur)\e[0m"
+    "$aur_helper" -Sua --noconfirm --cleanafter --ignore gcc14,gcc14-libs || exit 1
+    echo
+  else
+    echo -e "\e[31m\n$(omarchy-i18n update.aurUnavailable)\e[0m"
+    echo
+  fi
+fi
